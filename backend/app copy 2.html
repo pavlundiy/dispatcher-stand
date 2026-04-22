@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система управления ПЦО</title>
+    <style>
+        :root { --primary: #4f46e5; --bg: #f1f5f9; --card: #fff; --text: #1e293b; --muted: #64748b; --border: #e2e8f0; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+        .sidebar { width: 240px; background: #0f172a; color: white; padding: 20px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .logo { padding: 0 20px 20px; border-bottom: 1px solid #1e293b; margin-bottom: 15px; font-size: 18px; font-weight: bold; }
+        .nav-item { padding: 12px 20px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: #94a3b8; transition: 0.2s; }
+        .nav-item:hover, .nav-item.active { background: #1e293b; color: white; border-left: 3px solid var(--primary); }
+        .main { margin-left: 240px; flex: 1; padding: 25px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: var(--card); padding: 15px 20px; border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .user-badge { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+        .avatar { width: 32px; height: 32px; background: var(--primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .section { display: none; animation: fadeIn 0.3s; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .card { background: var(--card); padding: 20px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .stat { font-size: 28px; font-weight: 700; color: var(--primary); }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: end; flex-wrap: wrap; }
+        .form-group { flex: 1; min-width: 150px; }
+        label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+        .btn { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn:hover { opacity: 0.9; }
+        .btn-danger { background: #ef4444; }
+        .btn-success { background: #10b981; }
+        .schedule-wrap { overflow-x: auto; background: white; border-radius: 10px; padding: 10px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        th, td { padding: 8px; text-align: center; border: 1px solid #f1f5f9; font-size: 12px; }
+        th { background: #f8fafc; font-weight: 600; color: var(--muted); position: sticky; top: 0; }
+        .cell { cursor: pointer; transition: 0.2s; position: relative; height: 36px; vertical-align: middle; }
+        .cell:hover { opacity: 0.8; }
+        .cell.plan { background: var(--primary); color: white; font-weight: bold; }
+        .cell.fact { background: #10b981; color: white; font-weight: bold; }
+        .cell.otp { background: #06b6d4; color: white; }
+        .cell.nv { background: #6b7280; color: white; } /* НВ стиль */
+        .cell.weekend { background: #fce7f3; }
+        .del-btn { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; background: rgba(255,255,255,0.3); border-radius: 50%; font-size: 10px; line-height: 14px; color: white; cursor: pointer; display: none; text-align: center; }
+        .cell:hover .del-btn { display: block; }
+        .shift-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--border); align-items: center; }
+        .user-list-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="logo">🛡️ ПЦО Система</div>
+        <div class="nav-item active" onclick="nav('home')">📊 Главная</div>
+        <div class="nav-item" onclick="nav('training')">📚 Обучение</div>
+        <div class="nav-item" onclick="nav('schedule')">📅 График</div>
+        <div class="nav-item" onclick="nav('shifts')">👥 Смены</div>
+        <div class="nav-item" onclick="nav('dispatchers')">👤 Диспетчеры</div>
+        <div class="nav-item" onclick="nav('rating')">🏆 Рейтинг</div>
+        <div class="nav-item" onclick="nav('audit')">📋 Журнал</div>
+    </aside>
+
+    <main class="main">
+        <header class="header">
+            <h2 id="pageTitle">Главная</h2>
+            <div class="user-badge">
+                <div class="avatar" id="userAvatar">А</div>
+                <span id="userName">Админ</span>
+            </div>
+        </header>
+
+        <section id="home" class="section active">
+            <div class="grid">
+                <div class="card"><div style="color:var(--muted)">ГБР (Город)</div><div class="stat" id="statCity">0</div></div>
+                <div class="card"><div style="color:var(--muted)">ГБР (Область)</div><div class="stat" id="statRegion">0</div></div>
+                <div class="card"><div style="color:var(--muted)">Диспетчеров</div><div class="stat" id="statUsers">0</div></div>
+            </div>
+        </section>
+
+        <section id="training" class="section">
+            <iframe src="index.html" style="width:100%; height:80vh; border:none; border-radius:10px;"></iframe>
+        </section>
+
+        <section id="schedule" class="section">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button class="btn" onclick="changeMonth(-1)">← Пред.</button>
+                    <span id="monthLabel" style="font-weight:bold; font-size:16px; min-width:150px; text-align:center;"></span>
+                    <button class="btn" onclick="changeMonth(1)">След. →</button>
+                </div>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; background:white; padding:8px 12px; border-radius:6px;">
+                    <input type="checkbox" id="adminMode"> 🔐 Режим администратора
+                </label>
+            </div>
+            <div class="schedule-wrap">
+                <table id="gridTable"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table>
+            </div>
+            <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:20px; font-size:12px;">
+                <div style="display:flex; align-items:center; gap:6px;"><div style="width:16px;height:16px;background:var(--primary);border-radius:3px;"></div> План</div>
+                <div style="display:flex; align-items:center; gap:6px;"><div style="width:16px;height:16px;background:#10b981;border-radius:3px;"></div> Факт</div>
+                <div style="display:flex; align-items:center; gap:6px;"><div style="width:16px;height:16px;background:#06b6d4;border-radius:3px;"></div> Отпуск</div>
+                <div style="display:flex; align-items:center; gap:6px;"><div style="width:16px;height:16px;background:#6b7280;border-radius:3px;"></div> НВ</div>
+                <div style="display:flex; align-items:center; gap:6px;"><div style="width:16px;height:16px;background:#fce7f3;border-radius:3px;"></div> Выходной</div>
+            </div>
+            <div class="card" style="display:none;" id="adminPanel">
+                <h4 style="margin-bottom:15px;">🔧 Назначить смену / Статус</h4>
+                <div class="form-row">
+                    <div class="form-group"><label>Диспетчер</label><input type="text" id="admUser" list="userList" placeholder="Выберите..."><datalist id="userList"></datalist></div>
+                    <div class="form-group"><label>Дата</label><input type="date" id="admDate"></div>
+                    <div class="form-group"><label>Тип</label>
+                        <select id="admType">
+                            <option value="Д">Д (День)</option><option value="Н">Н (Ночь)</option>
+                            <option value="Д/Н">Д/Н</option><option value="Н/Д">Н/Д</option>
+                            <option value="ОТП">ОТП (Отпуск)</option><option value="НВ">НВ (Не выход)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="vacationDaysGroup" style="display:none;"><label>Дней</label><input type="number" id="admDays" value="14" min="1"></div>
+                    <button class="btn" onclick="handleAssign()" style="margin-top:20px;">💾 Сохранить</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="shifts" class="section">
+            <div class="card" style="margin-bottom:20px; background:#f0fdf4; border:1px solid #bbf7d0;">
+                <h3 style="margin-bottom:15px; color:#166534;">✅ Заступить на смену</h3>
+                <div class="form-row">
+                    <div class="form-group" style="flex:2;"><label>ФИО Диспетчера</label><input type="text" id="checkinUser" list="userList" placeholder="Выберите себя..."></div>
+                    <button class="btn btn-success" style="min-width:200px; height:42px; margin-top:20px;" onclick="handleCheckin()">🔔 Подтвердить выход</button>
+                </div>
+            </div>
+            <div class="card"><h3 style="margin-bottom:15px;">📋 Список смен</h3><div id="shiftsList"></div></div>
+        </section>
+
+        <section id="dispatchers" class="section">
+            <div class="card" style="margin-bottom:20px;">
+                <h3 style="margin-bottom:15px;">➕ Добавить нового диспетчера</h3>
+                <div class="form-row">
+                    <div class="form-group"><label>ФИО</label><input type="text" id="newUserName" placeholder="Иванов И.И."></div>
+                    <button class="btn" onclick="addDispatcher()">Добавить в базу</button>
+                </div>
+            </div>
+            <div class="card">
+                <h3 style="margin-bottom:15px;">📂 Список диспетчеров</h3>
+                <div id="dispatcherList"></div>
+            </div>
+        </section>
+
+        <section id="rating" class="section">
+            <div class="card"><h3 style="margin-bottom:15px;">🏆 Рейтинг</h3><table id="ratingTable" style="width:100%;"></table></div>
+        </section>
+
+        <section id="audit" class="section">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <h3>📋 Журнал действий</h3>
+                    <button class="btn btn-sm" onclick="loadAuditLogs()">🔄 Обновить</button>
+                </div>
+                <div style="max-height:600px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+                    <table id="auditTable" style="width:100%;"><thead style="background:#f8fafc; position:sticky; top:0;"><tr><th style="padding:10px;">Время</th><th style="padding:10px;">Пользователь</th><th style="padding:10px;">Действие</th><th style="padding:10px;">Детали</th></tr></thead><tbody id="auditBody"></tbody></table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const API = 'http://127.0.0.1:8000';
+        let currentMonth = new Date().getMonth() + 1;
+        let currentYear = new Date().getFullYear();
+        let currentUser = {name: "Админ"};
+
+        function nav(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+            const titles = {home:'Главная', training:'Обучение', schedule:'График смен', shifts:'Смены', dispatchers:'Диспетчеры', rating:'Рейтинг', audit:'Журнал'};
+            document.getElementById('pageTitle').textContent = titles[id];
+            if(id === 'schedule') loadGrid();
+            if(id === 'shifts') { loadShiftsList(); loadUsers(); }
+            if(id === 'dispatchers') { loadDispatchersList(); loadUsers(); }
+            if(id === 'rating') loadRating();
+            if(id === 'audit') loadAuditLogs();
+            if(id === 'home') loadStats();
+        }
+
+        document.getElementById('adminMode').addEventListener('change', (e) => {
+            document.getElementById('adminPanel').style.display = e.target.checked ? 'block' : 'none';
+            if(e.target.checked) loadUsers();
+        });
+        document.getElementById('admType').addEventListener('change', (e) => {
+            document.getElementById('vacationDaysGroup').style.display = e.target.value === 'ОТП' ? 'block' : 'none';
+        });
+
+        async function loadUsers() {
+            const res = await fetch(`${API}/rating/leaderboard`);
+            const data = await res.json();
+            document.getElementById('userList').innerHTML = data.map(u => `<option value="${u.full_name}">`).join('');
+        }
+
+        async function handleAssign() {
+            const userName = document.getElementById('admUser').value.trim();
+            const date = document.getElementById('admDate').value;
+            const type = document.getElementById('admType').value;
+            const days = document.getElementById('admDays').value;
+            if(!userName || !date) return alert('Заполните поля');
+            const users = await fetch(`${API}/rating/leaderboard`).then(r=>r.json());
+            const user = users.find(u => u.full_name === userName);
+            if(!user) return alert('Пользователь не найден');
+            try {
+                let res;
+                if(type === 'ОТП' && parseInt(days) > 1) res = await fetch(`${API}/schedule/vacation?user_id=${user.user_id}&start_date=${date}&days=${days}&is_admin=true`, {method:'POST'});
+                else res = await fetch(`${API}/schedule/assign?user_id=${user.user_id}&shift_date=${date}&shift_type=${type}&is_admin=true`, {method:'POST'});
+                if(!res.ok) throw new Error(await res.text());
+                alert('✅ Сохранено'); loadGrid();
+            } catch(e) { alert('❌ ' + e.message); }
+        }
+
+        async function deleteShift(id) {
+            if(!confirm('Удалить?')) return;
+            await fetch(`${API}/schedule/delete/${id}`, {method:'DELETE'});
+            loadGrid(); loadShiftsList();
+        }
+
+        function renderGridHeader() {
+            const days = new Date(currentYear, currentMonth, 0).getDate();
+            let html = '<th style="width:150px; text-align:left; position:sticky; left:0; background:#f8fafc; z-index:2;">Диспетчер</th>';
+            for(let i=1; i<=days; i++) {
+                let d = new Date(currentYear, currentMonth-1, i);
+                let isW = d.getDay()===0 || d.getDay()===6;
+                html += `<th style="${isW?'background:#fce7f3':''}">${i}</th>`;
+            }
+            document.getElementById('gridHead').innerHTML = html;
+            const names = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+            document.getElementById('monthLabel').textContent = `${names[currentMonth-1]} ${currentYear}`;
+        }
+
+        async function loadGrid() {
+            renderGridHeader();
+            const res = await fetch(`${API}/schedule/grid?month=${currentMonth}&year=${currentYear}`);
+            const data = await res.json();
+            const tbody = document.getElementById('gridBody');
+            tbody.innerHTML = '';
+            data.users.forEach(u => {
+                const days = new Date(currentYear, currentMonth, 0).getDate();
+                let tr = `<tr><td style="text-align:left; position:sticky; left:0; background:white; font-weight:600; z-index:1; padding:8px;">${u.name}<br><span style="font-size:10px; color:var(--muted);">Отработано: ${u.stats.this_month}</span></td>`;
+                for(let d=1; d<=days; d++) {
+                    const s = u.shifts[d];
+                    let cls = 'cell', content = '', delBtn = s ? `<div class="del-btn" onclick="event.stopPropagation(); deleteShift(${s.id})">×</div>` : '';
+                    if(s) {
+                        if(s.status === 'completed' || s.status === 'active') cls += ' fact';
+                        else if(s.shift_type === 'ОТП') cls += ' otp';
+                        else if(s.shift_type === 'НВ') cls += ' nv';
+                        else cls += ' plan';
+                        content = s.shift_type;
+                        let click = (currentUser.name === u.name && s.status === 'planned') ? `onclick="checkin(${u.user_id}, ${d})"` : '';
+                        tr += `<td class="${cls}" ${click}>${content}${delBtn}</td>`;
+                    } else {
+                        let dObj = new Date(currentYear, currentMonth-1, d);
+                        if(dObj.getDay()===0 || dObj.getDay()===6) cls += ' weekend';
+                        tr += `<td class="${cls}"></td>`;
+                    }
+                }
+                tbody.innerHTML += tr + '</tr>';
+            });
+        }
+
+        async function checkin(userId, day) {
+            if(!confirm('Отметить выход?')) return;
+            const dateStr = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            try {
+                await fetch(`${API}/schedule/checkin?user_id=${userId}&shift_date=${dateStr}`, {method:'POST'});
+                alert('✅ Отмечено'); loadGrid();
+            } catch(e) { alert('❌ ' + e.message); }
+        }
+
+        async function handleCheckin() {
+            const userName = document.getElementById('checkinUser').value.trim();
+            if(!userName) return alert('Выберите ФИО');
+            if(!confirm(`Подтвердить выход:\n👤 ${userName}\n📅 Сегодня`)) return;
+            try {
+                const users = await fetch(`${API}/rating/leaderboard`).then(r=>r.json());
+                const user = users.find(u => u.full_name === userName);
+                if(!user) return alert('Не найден');
+                const today = new Date().toISOString().split('T')[0];
+                const res = await fetch(`${API}/schedule/checkin?user_id=${user.user_id}&shift_date=${today}`, {method:'POST'});
+                if(!res.ok) throw new Error(await res.text());
+                alert('✅ Вы заступили на смену');
+                document.getElementById('checkinUser').value = '';
+                loadShiftsList(); loadGrid();
+            } catch(e) { alert('❌ ' + e.message); }
+        }
+
+        function changeMonth(delta) {
+            currentMonth += delta;
+            if(currentMonth > 12) { currentMonth = 1; currentYear++; }
+            if(currentMonth < 1) { currentMonth = 12; currentYear--; }
+            loadGrid();
+        }
+
+        async function loadShiftsList() {
+            const res = await fetch(`${API}/shifts/list`);
+            const data = await res.json();
+            const div = document.getElementById('shiftsList');
+            div.innerHTML = data.length ? data.map(s => `<div class="shift-item"><div><strong>${s.user_name}</strong> | ${s.date.split('-').reverse().join('.')} | ${s.start}–${s.end} <span style="margin-left:10px; font-size:12px; padding:3px 8px; border-radius:12px; background:${s.status==='completed'?'#dcfce7':'#dbeafe'}; color:${s.status==='completed'?'#166534':'#1e40af'}">${s.status==='completed'?'✅ Факт':'📅 План'}</span></div><button class="btn btn-sm btn-danger" onclick="deleteShift(${s.id})">🗑️</button></div>`).join('') : '<div style="padding:20px; text-align:center; color:var(--muted)">Нет смен</div>';
+        }
+
+        async function addDispatcher() {
+            const name = document.getElementById('newUserName').value.trim();
+            if(!name) return alert('Введите ФИО');
+            try {
+                const res = await fetch(`${API}/users/add?full_name=${encodeURIComponent(name)}`, {method:'POST'});
+                if(!res.ok) throw new Error(await res.text());
+                alert('✅ Диспетчер добавлен');
+                document.getElementById('newUserName').value = '';
+                loadDispatchersList(); loadUsers(); loadStats();
+            } catch(e) { alert('❌ ' + e.message); }
+        }
+
+        async function loadDispatchersList() {
+            const res = await fetch(`${API}/users/list`);
+            const data = await res.json();
+            document.getElementById('dispatcherList').innerHTML = data.map(u => `<div class="user-list-item"><span>${u.full_name}</span><span style="font-size:12px; color:var(--muted)">ID: ${u.id}</span></div>`).join('');
+        }
+
+        async function loadRating() {
+            const res = await fetch(`${API}/rating/leaderboard`);
+            const data = await res.json();
+            document.getElementById('ratingTable').innerHTML = `<tr style="background:#f8fafc;"><th style="padding:10px; text-align:left;">#</th><th style="padding:10px; text-align:left;">ФИО</th><th style="padding:10px; text-align:right;">Баллы</th></tr>` + data.map((d,i) => `<tr><td style="padding:10px;">${i+1}</td><td style="padding:10px; font-weight:600;">${d.full_name}</td><td style="padding:10px; text-align:right; font-weight:bold; color:var(--primary)">${d.cumulative_score}</td></tr>`).join('');
+        }
+
+        async function loadAuditLogs() {
+            const res = await fetch(`${API}/audit/logs?limit=200`);
+            const data = await res.json();
+            const tbody = document.getElementById('auditBody');
+            tbody.innerHTML = data.length ? data.map(log => `<tr style="border-bottom:1px solid var(--border)"><td style="padding:10px; font-size:12px;">${new Date(log.timestamp).toLocaleString('ru-RU')}</td><td style="padding:10px; font-weight:600;">${log.user_name}</td><td style="padding:10px;">${log.action}</td><td style="padding:10px; color:var(--muted); font-size:12px;">${log.details}</td></tr>`).join('') : '<tr><td colspan="4" style="padding:20px; text-align:center;">Нет записей</td></tr>';
+        }
+
+        async function loadStats() {
+            try {
+                const gbr = await fetch(`${API}/gbr/dashboard`).then(r=>r.json());
+                document.getElementById('statCity').textContent = gbr.counts['Город'] || 0;
+                document.getElementById('statRegion').textContent = gbr.counts['Область'] || 0;
+                const users = await fetch(`${API}/users/list`).then(r=>r.json());
+                document.getElementById('statUsers').textContent = users.length;
+            } catch(e) {}
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('admDate').valueAsDate = new Date();
+            loadStats(); loadUsers();
+            setInterval(loadStats, 30000);
+        });
+    </script>
+</body>
+</html>

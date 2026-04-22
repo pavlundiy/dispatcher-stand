@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дашборд ГБР | ПЦО</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f5f7fa; padding: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); text-align: center; }
+        .card h3 { color: #666; font-size: 14px; margin-bottom: 8px; }
+        .card .value { font-size: 32px; font-weight: bold; }
+        .card.city .value { color: #2563eb; }
+        .card.region .value { color: #059669; }
+        .card.total .value { color: #7c3aed; }
+        
+        .table-wrap { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; font-weight: 600; color: #374151; }
+        .status { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
+        .status.active { background: #dbeafe; color: #1d4ed8; }
+        .status.on_route { background: #dcfce7; color: #15803d; }
+        .status.replacing { background: #fef3c7; color: #b45309; }
+        .status.off_duty { background: #f3f4f6; color: #6b7280; }
+        
+        .editable { background: #f8fafc; border: 1px solid #cbd5e1; padding: 6px; border-radius: 6px; width: 100%; }
+        .btn-save { background: #2563eb; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+        .btn-save:hover { background: #1d4ed8; }
+        .loading { text-align: center; padding: 40px; color: #6b7280; }
+        .last-update { font-size: 12px; color: #6b7280; margin-top: 10px; text-align: right; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📡 Дашборд ГБР</h1>
+        <div>
+            <button class="btn-save" onclick="toggleEditMode()">✏️ Режим редактирования</button>
+            <span id="userDisplay" style="margin-left:15px; font-weight:600;"></span>
+        </div>
+    </div>
+
+    <div class="cards" id="statsCards">
+        <div class="card city"><h3>🏙️ Город</h3><div class="value" id="countCity">0</div></div>
+        <div class="card region"><h3>🌍 Область</h3><div class="value" id="countRegion">0</div></div>
+        <div class="card total"><h3>🔹 Всего на линии</h3><div class="value" id="countTotal">0</div></div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Позывной</th>
+                    <th>Маршрут</th>
+                    <th>Статус</th>
+                    <th>Заменяет</th>
+                    <th>Госномер</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody id="gbrTable">
+                <tr><td colspan="6" class="loading">Загрузка данных...</td></tr>
+            </tbody>
+        </table>
+        <div class="last-update" id="lastUpdate">Обновлено: --:--:--</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        let isEditMode = false;
+        let currentUnits = [];
+        const USER_ID = localStorage.getItem('user_id') || 1; // TODO: брать из авторизации
+        const USER_ROLE = localStorage.getItem('user_role') || 'trainee';
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch(`${API_URL}/gbr/dashboard`);
+                const data = await res.json();
+                currentUnits = data.units;
+                renderStats(data.counts);
+                renderTable(data.units);
+                document.getElementById('lastUpdate').textContent = `Обновлено: ${new Date().toLocaleTimeString()}`;
+            } catch (e) {
+                console.error('Load failed:', e);
+            }
+        }
+
+        function renderStats(counts) {
+            document.getElementById('countCity').textContent = counts['Город'] || 0;
+            document.getElementById('countRegion').textContent = counts['Область'] || 0;
+            document.getElementById('countTotal').textContent = (counts['Город'] || 0) + (counts['Область'] || 0);
+        }
+
+        function renderTable(units) {
+            const tbody = document.getElementById('gbrTable');
+            if (!units.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="loading">Нет активных экипажей</td></tr>';
+                return;
+            }
+            tbody.innerHTML = units.map(u => `
+                <tr>
+                    <td><strong>${u.callsign}</strong></td>
+                    <td>${u.route_type}</td>
+                    <td><span class="status ${u.status}">${statusLabel(u.status)}</span></td>
+                    <td>${u.replaces_callsign || '—'}</td>
+                    <td>${u.vehicle_plate || '—'}</td>
+                    <td>
+                        ${isEditMode && USER_ROLE !== 'trainee' ? `
+                            <select class="editable" onchange="updateField(${u.id}, 'status', this.value)">
+                                ${['active','on_route','replacing','off_duty'].map(s => `<option value="${s}" ${s===u.status?'selected':''}>${statusLabel(s)}</option>`).join('')}
+                            </select>
+                            <input class="editable" placeholder="Кого заменяет" value="${u.replaces_callsign||''}" onchange="updateField(${u.id}, 'replaces_callsign', this.value)">
+                            <input class="editable" placeholder="Госномер" value="${u.vehicle_plate||''}" onchange="updateField(${u.id}, 'vehicle_plate', this.value)">
+                            <button class="btn-save" onclick="saveUnit(${u.id})">💾</button>
+                        ` : '—'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function statusLabel(s) {
+            const map = { active:'На базе', on_route:'На маршруте', replacing:'Замена', off_duty:'Отдых' };
+            return map[s] || s;
+        }
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            renderTable(currentUnits);
+        }
+
+        async function updateField(id, field, value) {
+            const unit = currentUnits.find(u => u.id === id);
+            if (unit) unit[field] = value;
+        }
+
+        async function saveUnit(id) {
+            const unit = currentUnits.find(u => u.id === id);
+            if (!unit) return;
+            try {
+                await fetch(`${API_URL}/gbr/update?unit_id=${id}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        status: unit.status,
+                        route_type: unit.route_type,
+                        replaces_callsign: unit.replaces_callsign,
+                        vehicle_plate: unit.vehicle_plate,
+                        user_id: USER_ID
+                    })
+                });
+                loadDashboard();
+            } catch (e) { alert('Ошибка сохранения'); }
+        }
+
+        // Автообновление каждые 10 секунд
+        setInterval(loadDashboard, 10000);
+        loadDashboard();
+    </script>
+</body>
+</html>

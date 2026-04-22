@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Стенд диспетчеров ПЦО</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .user-info {
+            text-align: right;
+        }
+        
+        .user-name {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .user-level {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        
+        .timer {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            border: 3px solid #667eea;
+        }
+        
+        .timer.warning {
+            color: #e53e3e;
+            border-color: #e53e3e;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .question-text {
+            font-size: 20px;
+            line-height: 1.6;
+            color: #2d3748;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .option {
+            padding: 15px 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+            background: white;
+        }
+        
+        .option:hover {
+            border-color: #667eea;
+            background: #f7fafc;
+            transform: translateX(5px);
+        }
+        
+        .option.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+        
+        .option.correct {
+            border-color: #48bb78;
+            background: #48bb78;
+            color: white;
+        }
+        
+        .option.wrong {
+            border-color: #e53e3e;
+            background: #e53e3e;
+            color: white;
+        }
+        
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 25px;
+            width: 100%;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .result {
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .result.correct {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .result.wrong {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .explanation {
+            margin-top: 15px;
+            padding: 15px;
+            background: #ebf8ff;
+            border-radius: 8px;
+            border-left: 4px solid #4299e1;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .leaderboard {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .leaderboard h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .leaderboard-table th,
+        .leaderboard-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .leaderboard-table th {
+            background: #f7fafc;
+            font-weight: bold;
+            color: #4a5568;
+        }
+        
+        .leaderboard-table tr:hover {
+            background: #f7fafc;
+        }
+        
+        .score {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .level-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            background: #667eea;
+            color: white;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 18px;
+        }
+        
+        .error {
+            background: #fed7d7;
+            color: #742a2a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>📚 Стенд обучения диспетчеров ПЦО</h1>
+            <div class="user-info">
+                <div class="user-name" id="userName">Иванов И.И.</div>
+                <div class="user-level" id="userLevel">Стажёр</div>
+            </div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="card" id="questionCard">
+            <div class="timer" id="timer">00:00</div>
+            <div id="questionContent">
+                <div class="loading">Загрузка вопроса...</div>
+            </div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="leaderboard">
+            <h2>🏆 Рейтинг диспетчеров</h2>
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>ФИО</th>
+                        <th>Смена</th>
+                        <th>Уровень</th>
+                        <th>Баллы</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboardBody">
+                    <tr><td colspan="5" style="text-align:center;">Загрузка...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Конфигурация
+        const API_URL = 'http://127.0.0.1:8000';
+        const USER_ID = 1; // Демо-пользователь
+        const QUESTION_TIME = 60; // секунд на вопрос
+
+        // Состояние
+        let sessionId = null;
+        let currentQuestion = null;
+        let selectedOption = null;
+        let timerInterval = null;
+        let timeSpent = 0;
+        let isAnswered = false;
+
+        // Инициализация
+        async function init() {
+            await startSession();
+            await loadQuestion();
+            await loadLeaderboard();
+        }
+
+        // Начало сессии
+        async function startSession() {
+            try {
+                const response = await fetch(`${API_URL}/session/start?user_id=${USER_ID}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                sessionId = data.session_id;
+                console.log('Session started:', sessionId);
+            } catch (error) {
+                showError('Ошибка начала сессии: ' + error.message);
+            }
+        }
+
+        // Загрузка вопроса
+        async function loadQuestion() {
+            try {
+                const response = await fetch(`${API_URL}/questions/random`);
+                if (response.status === 404) {
+                    document.getElementById('questionContent').innerHTML = `
+                        <div class="error">
+                            Вопросы пока не загружены. Обратитесь к администратору для импорта регламентов.
+                        </div>
+                    `;
+                    return;
+                }
+                
+                currentQuestion = await response.json();
+                renderQuestion();
+                startTimer();
+            } catch (error) {
+                showError('Ошибка загрузки вопроса: ' + error.message);
+            }
+        }
+
+        // Отображение вопроса
+        function renderQuestion() {
+            const content = document.getElementById('questionContent');
+            const optionsHtml = currentQuestion.options.map(opt => `
+                <div class="option" data-id="${opt.id}" onclick="selectOption(${opt.id})">
+                    ${opt.text}
+                </div>
+            `).join('');
+
+            content.innerHTML = `
+                <div class="question-text">${currentQuestion.text}</div>
+                <div class="options">
+                    ${optionsHtml}
+                </div>
+                <button class="btn" id="submitBtn" onclick="submitAnswer()" disabled>
+                    Ответить
+                </button>
+                <div id="resultBlock"></div>
+            `;
+
+            isAnswered = false;
+            selectedOption = null;
+        }
+
+        // Выбор варианта
+        function selectOption(optionId) {
+            if (isAnswered) return;
+            
+            selectedOption = optionId;
+            document.querySelectorAll('.option').forEach(opt => {
+                opt.classList.remove('selected');
+                if (parseInt(opt.dataset.id) === optionId) {
+                    opt.classList.add('selected');
+                }
+            });
+            
+            document.getElementById('submitBtn').disabled = false;
+        }
+
+        // Таймер
+        function startTimer() {
+            timeSpent = 0;
+            clearInterval(timerInterval);
+            
+            const timerEl = document.getElementById('timer');
+            timerEl.classList.remove('warning');
+            
+            timerInterval = setInterval(() => {
+                timeSpent++;
+                const minutes = Math.floor(timeSpent / 60).toString().padStart(2, '0');
+                const seconds = (timeSpent % 60).toString().padStart(2, '0');
+                timerEl.textContent = `${minutes}:${seconds}`;
+                
+                if (timeSpent >= QUESTION_TIME - 10) {
+                    timerEl.classList.add('warning');
+                }
+                
+                if (timeSpent >= QUESTION_TIME && !isAnswered) {
+                    clearInterval(timerInterval);
+                    submitAnswer(true); // Автоответ
+                }
+            }, 1000);
+        }
+
+        // Отправка ответа
+        async function submitAnswer(auto = false) {
+            if (!isAnswered && !auto && !selectedOption) return;
+            
+            isAnswered = true;
+            clearInterval(timerInterval);
+            
+            const payload = {
+                session_id: sessionId,
+                question_id: currentQuestion.id,
+                selected_options: selectedOption ? [selectedOption] : [],
+                time_spent_sec: timeSpent
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/attempts/submit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                showResult(result);
+                await loadLeaderboard();
+                
+                // Кнопка "Следующий вопрос"
+                setTimeout(() => {
+                    document.getElementById('submitBtn').textContent = 'Следующий вопрос →';
+                    document.getElementById('submitBtn').onclick = () => {
+                        loadQuestion();
+                    };
+                }, 1500);
+                
+            } catch (error) {
+                showError('Ошибка отправки ответа: ' + error.message);
+            }
+        }
+
+        // Показ результата
+        function showResult(result) {
+            const resultBlock = document.getElementById('resultBlock');
+            const isCorrect = result.is_correct;
+            
+            // Подсветка вариантов
+            document.querySelectorAll('.option').forEach(opt => {
+                const optId = parseInt(opt.dataset.id);
+                if (isCorrect && optId === selectedOption) {
+                    opt.classList.add('correct');
+                } else if (!isCorrect && optId === selectedOption) {
+                    opt.classList.add('wrong');
+                }
+            });
+
+            resultBlock.innerHTML = `
+                <div class="result ${isCorrect ? 'correct' : 'wrong'}">
+                    ${isCorrect ? '✅ Правильно!' : '❌ Неправильно'}
+                    <br>
+                    <small>Получено баллов: ${result.earned_points}</small>
+                </div>
+                ${result.explanation ? `
+                    <div class="explanation">
+                        <strong>Объяснение:</strong><br>
+                        ${result.explanation}
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        // Загрузка рейтинга
+        async function loadLeaderboard() {
+            try {
+                const response = await fetch(`${API_URL}/rating/leaderboard`);
+                const data = await response.json();
+                
+                const tbody = document.getElementById('leaderboardBody');
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Пока нет данных</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = data.map((item, index) => `
+                    <tr style="${item.user_id === USER_ID ? 'background:#f7fafc;font-weight:bold;' : ''}">
+                        <td>${index + 1}</td>
+                        <td>${item.full_name}</td>
+                        <td>${item.department || '-'}</td>
+                        <td><span class="level-badge">${item.level}</span></td>
+                        <td class="score">${item.cumulative_score}</td>
+                    </tr>
+                `).join('');
+                
+            } catch (error) {
+                console.error('Error loading leaderboard:', error);
+            }
+        }
+
+        // Показ ошибки
+        function showError(message) {
+            const content = document.getElementById('questionContent');
+            content.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        // Запуск при загрузке
+        window.onload = init;
+    </script>
+</body>
+</html>
